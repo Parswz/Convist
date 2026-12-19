@@ -425,6 +425,7 @@ textarea{width:100%;font:inherit;color:var(--fg);background:var(--bg);border:1px
             <div class="lk-list" id="lkList"></div>
           </div>
           <div class="sug" id="sugPair"></div>
+          <div class="field wide fnameF"><label for="g_fname">اسم فایل</label><div class="sug" id="sug_fname"></div><input id="g_fname" type="text" dir="auto"></div>
           <div class="grid" id="tagF"></div>
           <div class="msg" id="tagMsg"></div>
           <button class="btn" id="tagGo"><svg><use href="#i-go"/></svg>ذخیره</button>
@@ -1143,7 +1144,7 @@ textarea{width:100%;font:inherit;color:var(--fg);background:var(--bg);border:1px
     'تبدیل فرمت، کیفیت واقعی رو بالاتر نمی‌بره. اسم و کاور آهنگ رو از تب «اطلاعات» عوض کن.':'Converting a format does not raise the real quality. Change the title and cover from the "Info" tab.',
     'آهنگ MP3 یا FLAC رو بنداز اینجا':'Drop an MP3 or FLAC song here',
     'اسم، هنرمند و کاور آهنگ رو عوض می‌کنی. خود صدا دست نمی‌خوره.':'Change the title, artist and cover. The audio itself is not touched.',
-    'بدون کاور':'No cover','عوض کردن کاور':'Change cover','حذف کاور':'Remove cover','اسم آهنگ':'Song title','هنرمند':'Artist','آلبوم':'Album',
+    'بدون کاور':'No cover','عوض کردن کاور':'Change cover','حذف کاور':'Remove cover','اسم آهنگ':'Song title','اسم فایل':'File name','هنرمند':'Artist','آلبوم':'Album',
     'هنرمند آلبوم':'Album artist','سال':'Year','ژانر':'Genre','شماره ترک':'Track number','ذخیره':'Save',
     'WAV و AIFF تگ نمی‌گیرن. اگه آهنگ WAV داری اول توی تب «آهنگ» به FLAC یا MP3 تبدیلش کن.':'WAV and AIFF do not hold tags. If your song is WAV, convert it to FLAC or MP3 in the "Song" tab first.',
     'شناسه‌های عکس (متادیتا)':'Image metadata','نوشتن شناسه‌ها داخل فایل':'Write metadata into the file','عنوان':'Title','سازنده':'Author','توضیح':'Description','کپی‌رایت':'Copyright','کلمات کلیدی (با کاما)':'Keywords (comma-separated)','نرم‌افزار':'Software',
@@ -1714,7 +1715,7 @@ textarea{width:100%;font:inherit;color:var(--fg);background:var(--bg);border:1px
     if (T.pv.pic !== T.pic){ if (T.pv.url) URL.revokeObjectURL(T.pv.url); T.pv = {pic:T.pic, url:T.pic ? URL.createObjectURL(new Blob([T.pic.data], {type:T.pic.mime})) : null}; }
     $('pvImg').hidden = !T.pv.url; $('pvNo').hidden = !!T.pv.url;
     if (T.pv.url){ $('pvImg').src = T.pv.url; $('pvBg').style.backgroundImage = 'url("' + T.pv.url + '")'; } else $('pvBg').style.backgroundImage = 'none';
-    const fl = $('pvFile'); fl.replaceChildren(chip(T.name || 'track', 'ok'), chip(T.kind.toUpperCase()), chip(fmtMB(T.size)));
+    const fl = $('pvFile'); fl.replaceChildren(chip(outName(), 'ok'), chip(T.kind.toUpperCase()), chip(fmtMB(T.size)));
     if (T.pic && T.pic.w) fl.append(chip(T.pic.w + '×' + T.pic.h));
   }
 
@@ -1755,7 +1756,19 @@ textarea{width:100%;font:inherit;color:var(--fg);background:var(--bg);border:1px
     if (k === 'albumartist' && (!sp)) add(prep(spamStrip(ar)).v);
     return {list:out, spam:spammy};
   }
+  /* file name: strip leading track number, (320), site names */
+  const fnExt = n => { const m = /\.[A-Za-z0-9]{2,5}$/.exec(n || ''); return m ? m[0] : ''; };
+  const fnSafe = x => (x || '').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const fnClean = base => fnSafe(prep(base).v);
+  function fnameSug(){
+    const cur = $('g_fname').value.trim(), out = [], add = x => { x = fnSafe(x); if (x && x !== cur && !out.includes(x)) out.push(x); };
+    add(fnClean(cur));
+    const a = $('g_artist').value.trim(), ti = $('g_title').value.trim(); if (a && ti) add(a + ' - ' + ti);
+    return {list:out, junk: !!cur && fnClean(cur) !== cur};
+  }
+  function outName(){ const b = fnSafe($('g_fname').value) || baseOf(T.name || 'track'); return b + (T.ext || ''); }
   function cleanAll(){
+    if (T.u8){ const f = fnClean($('g_fname').value); if (f) $('g_fname').value = f; }
     TK.forEach(k => {
       const el = $('g_' + k), cur = el.value;
       if (k === 'lyrics'){ const kept = cur.split('\n').filter(l => spamStrip(l) === l.trim()); if (kept.length !== cur.split('\n').length) el.value = kept.join('\n').trim(); return; }
@@ -1879,6 +1892,8 @@ textarea{width:100%;font:inherit;color:var(--fg);background:var(--bg);border:1px
       const l = document.createElement('i'); l.textContent = t('پیشنهاد'); host.append(l);
       r.list.forEach(o => chipBtn(host, o.clear ? '✕ ' + t('پاک کردن') : o.text, '', () => { $('g_' + k).value = o.text; $('g_' + k).dispatchEvent(new Event('input', {bubbles:true})); }));
     });
+    { const host = $('sug_fname'); host.replaceChildren(); const r = fnameSug(); if (r.junk) spamN++;
+      if (r.list.length){ const l = document.createElement('i'); l.textContent = t('پیشنهاد'); host.append(l); r.list.forEach(x => chipBtn(host, x, '', () => { $('g_fname').value = x; $('g_fname').dispatchEvent(new Event('input', {bubbles:true})); })); } }
     $('spamBtn').hidden = !spamN; if (spamN) $('spamBtn').textContent = t('پاک کردن اسپم‌ها: ' + spamN);
   }
 
@@ -1976,7 +1991,7 @@ textarea{width:100%;font:inherit;color:var(--fg);background:var(--bg);border:1px
     $('tagDrop').hidden = false;
     if (!r){ $('tagAfter').hidden = true; sm.textContent = t('این فرمت پشتیبانی نمی‌شه. MP3، FLAC، WAV یا AIFF.'); return; }
     sm.textContent = t(DROP_SMALL);
-    T.u8 = u8; T.kind = r.kind; T.pic = r.pic; T.orig = {artist:r.fields.artist, title:r.fields.title}; T.name = file.name; T.size = file.size; await fixDims(T.pic);
+    T.u8 = u8; T.kind = r.kind; T.pic = r.pic; T.orig = {artist:r.fields.artist, title:r.fields.title}; T.name = file.name; T.ext = fnExt(file.name); $('g_fname').value = baseOf(file.name); T.size = file.size; await fixDims(T.pic);
     setF('g_', TK, r.fields);
     $('tagDrop').hidden = true; $('tagAfter').hidden = false; $('tagFile').textContent = file.name;
     setMsg(tagMsg, ''); setMsg(lkMsg, ''); $('lkList').replaceChildren(); showArt(); invalidateTag(); renderSug();
@@ -1991,11 +2006,12 @@ textarea{width:100%;font:inherit;color:var(--fg);background:var(--bg);border:1px
     try{ T.pic = await squarePic(f); showArt(); invalidateTag(); }catch(e){ setMsg(tagMsg, 'این فایل به‌عنوان عکس باز نشد.', 'bad'); }
   });
   $('tagF').addEventListener('input', () => { invalidateTag(); renderSug(); });
+  $('g_fname').addEventListener('input', () => { invalidateTag(); renderSug(); });
   $('tagGo').addEventListener('click', () => {
     if (!T.u8) return;
     try{
       const blob = Tags.write(T.u8, T.kind, getF('g_', TK), T.pic); T.size = blob.size;
-      setDl($('tagDl'), $('tagDlText'), blob, T.name || ('track.' + T.kind)); renderPrev(); rememberArtist($('g_artist').value);
+      setDl($('tagDl'), $('tagDlText'), blob, outName() || ('track.' + T.kind)); renderPrev(); rememberArtist($('g_artist').value);
       setMsg(tagMsg, 'ذخیره شد.', 'ok');
     }catch(e){ console.error(e); setMsg(tagMsg, 'ذخیره ناموفق بود. فایل رو دوباره انتخاب کن.', 'bad'); }
   });
