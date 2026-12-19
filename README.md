@@ -19,7 +19,7 @@ When I release music, distribution sites ask for very specific files: a **3000×
 
 ## Use it online or download it
 
-**Online:** open the link in the repository's *About → Website* (GitHub Pages). Nothing is uploaded; it runs in your browser.
+**Online:** **[Open Convist](https://parswz.github.io/Convist/)**. Nothing is uploaded; it runs in your browser.
 
 **Download:**
 
